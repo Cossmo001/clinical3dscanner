@@ -1,0 +1,26 @@
+Subject: Inquiry Regarding Polycam API Access, Documentation, and Pricing
+
+Dear Polycam Team,
+
+I hope this email finds you well.
+
+I am writing on behalf of our team at Clinical 3D Scanner, where we are currently developing a specialized clinical scanning application designed to capture and process high-quality 3D reconstructions.
+
+We have been following Polycam's impressive progress in the 3D capture space, and we are highly interested in integrating your processing and reconstruction pipeline into our software solution via your API.
+
+Could you please provide some information regarding:
+
+1. **API Availability & Documentation:** Is there a public or developer beta API available for integration? If so, could we get access to the documentation or developer portal?
+2. **Pricing Structure:** What are the pricing models for API access (e.g., per-scan/reconstruction, subscription tier, or enterprise licensing based on volume)?
+3. **Usage Limits & Requirements:** Are there specific usage limits, rate limits, or hardware/platform requirements we should be aware of?
+
+We would love to discuss how we can work together and see if Polycam is the right fit for our project's backend reconstruction needs. Please let us know if we can schedule a brief introductory call or if you can share more details over email.
+
+Thank you for your time and consideration. We look forward to hearing from you.
+
+Best regards,
+
+[Your Name]  
+[Your Title/Role]  
+Clinical 3D Scanner  
+[Your Contact Information / Website]  
