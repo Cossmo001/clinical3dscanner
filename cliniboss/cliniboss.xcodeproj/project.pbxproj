@@ -14,6 +14,12 @@
 		A4E71A702FFAC720004472B7 /* clinibossTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A6F2FFAC720004472B7 /* clinibossTests.swift */; };
 		A4E71A7A2FFAC720004472B7 /* clinibossUITests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A792FFAC720004472B7 /* clinibossUITests.swift */; };
 		A4E71A7C2FFAC720004472B7 /* clinibossUITestsLaunchTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A7B2FFAC720004472B7 /* clinibossUITestsLaunchTests.swift */; };
+		A4E71A8A2FFACCEA004472B7 /* ARViewContainer.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A882FFACCE9004472B7 /* ARViewContainer.swift */; };
+		A4E71A8B2FFACCEA004472B7 /* ARSessionManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A892FFACCE9004472B7 /* ARSessionManager.swift */; };
+		A4E71A8D2FFACEAE004472B7 /* BinaryCacheManager.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A8C2FFACEAE004472B7 /* BinaryCacheManager.swift */; };
+		A4E71A8F2FFACECF004472B7 /* MetalReconstructionEngine.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A8E2FFACECF004472B7 /* MetalReconstructionEngine.swift */; };
+		A4E71A912FFACEEF004472B7 /* Shaders.metal in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A902FFACEEF004472B7 /* Shaders.metal */; };
+		A4E71A932FFAD069004472B7 /* ModelIOExporter.swift in Sources */ = {isa = PBXBuildFile; fileRef = A4E71A922FFAD069004472B7 /* ModelIOExporter.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -44,6 +50,12 @@
 		A4E71A752FFAC720004472B7 /* clinibossUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = clinibossUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		A4E71A792FFAC720004472B7 /* clinibossUITests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = clinibossUITests.swift; sourceTree = "<group>"; };
 		A4E71A7B2FFAC720004472B7 /* clinibossUITestsLaunchTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = clinibossUITestsLaunchTests.swift; sourceTree = "<group>"; };
+		A4E71A882FFACCE9004472B7 /* ARViewContainer.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ARViewContainer.swift; sourceTree = "<group>"; };
+		A4E71A892FFACCE9004472B7 /* ARSessionManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ARSessionManager.swift; sourceTree = "<group>"; };
+		A4E71A8C2FFACEAE004472B7 /* BinaryCacheManager.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = BinaryCacheManager.swift; sourceTree = "<group>"; };
+		A4E71A8E2FFACECF004472B7 /* MetalReconstructionEngine.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = MetalReconstructionEngine.swift; sourceTree = "<group>"; };
+		A4E71A902FFACEEF004472B7 /* Shaders.metal */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.metal; path = Shaders.metal; sourceTree = "<group>"; };
+		A4E71A922FFAD069004472B7 /* ModelIOExporter.swift */ = {isa = PBXFileReference; fileEncoding = 4; lastKnownFileType = sourcecode.swift; path = ModelIOExporter.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -94,6 +106,12 @@
 		A4E71A5D2FFAC71C004472B7 /* cliniboss */ = {
 			isa = PBXGroup;
 			children = (
+				A4E71A922FFAD069004472B7 /* ModelIOExporter.swift */,
+				A4E71A902FFACEEF004472B7 /* Shaders.metal */,
+				A4E71A8E2FFACECF004472B7 /* MetalReconstructionEngine.swift */,
+				A4E71A8C2FFACEAE004472B7 /* BinaryCacheManager.swift */,
+				A4E71A892FFACCE9004472B7 /* ARSessionManager.swift */,
+				A4E71A882FFACCE9004472B7 /* ARViewContainer.swift */,
 				A4E71A5E2FFAC71C004472B7 /* clinibossApp.swift */,
 				A4E71A602FFAC71C004472B7 /* ContentView.swift */,
 				A4E71A622FFAC71F004472B7 /* Assets.xcassets */,
@@ -258,7 +276,13 @@
 			buildActionMask = 2147483647;
 			files = (
 				A4E71A612FFAC71C004472B7 /* ContentView.swift in Sources */,
+				A4E71A912FFACEEF004472B7 /* Shaders.metal in Sources */,
+				A4E71A932FFAD069004472B7 /* ModelIOExporter.swift in Sources */,
+				A4E71A8D2FFACEAE004472B7 /* BinaryCacheManager.swift in Sources */,
 				A4E71A5F2FFAC71C004472B7 /* clinibossApp.swift in Sources */,
+				A4E71A8F2FFACECF004472B7 /* MetalReconstructionEngine.swift in Sources */,
+				A4E71A8A2FFACCEA004472B7 /* ARViewContainer.swift in Sources */,
+				A4E71A8B2FFACCEA004472B7 /* ARSessionManager.swift in Sources */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -422,8 +446,10 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"cliniboss/Preview Content\"";
+				DEVELOPMENT_TEAM = 2P996V3XPS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "cliniboss needs camera access to perform 3D scanning.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
@@ -450,8 +476,10 @@
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_ASSET_PATHS = "\"cliniboss/Preview Content\"";
+				DEVELOPMENT_TEAM = 2P996V3XPS;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_KEY_NSCameraUsageDescription = "cliniboss needs camera access to perform 3D scanning.";
 				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
 				INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents = YES;
 				INFOPLIST_KEY_UILaunchScreen_Generation = YES;
