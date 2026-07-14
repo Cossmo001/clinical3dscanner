@@ -131,7 +131,7 @@ class ModelIOExporter {
     // MARK: - LiDAR Scene Mesh Export (Entire Body)
     
     /// Converts an array of ARMeshAnchors into an MDLAsset and exports it to disk.
-    func exportMeshes(_ anchors: [ARMeshAnchor], frame: ARFrame, mode: ScanningMode, format: ExportFormat, completion: @escaping (Result<URL, Error>) -> Void) {
+    func exportMeshes(_ anchors: [ARMeshAnchor], frame: ARFrame, mode: ScanningMode, startTransformInverse: simd_float4x4, initialTargetDistance: Float, format: ExportFormat, completion: @escaping (Result<URL, Error>) -> Void) {
         DispatchQueue.global(qos: .userInitiated).async {
             guard let device = MTLCreateSystemDefaultDevice() else {
                 self.fail(completion, "Metal not supported")
@@ -159,9 +159,13 @@ class ModelIOExporter {
                 
                 let verticesSource = geometry.vertices
                 let facesSource = geometry.faces
+                let normalsSource = geometry.normals
                 
                 let verticesPointer = verticesSource.buffer.contents()
                 let vStride = verticesSource.stride
+                
+                let normalsPointer = normalsSource.buffer.contents()
+                let nStride = normalsSource.stride
                 
                 let facesPointer = facesSource.buffer.contents()
                 let indicesPerFace = facesSource.indexCountPerPrimitive
@@ -197,17 +201,26 @@ class ModelIOExporter {
                         let vPtr = verticesPointer.advanced(by: index * vStride).assumingMemoryBound(to: simd_float3.self)
                         let vertexWorld = transform * simd_float4(vPtr.pointee, 1.0)
                         
+                        // Transform vertex from world coordinates to camera start local space
+                        let vertexLocal = startTransformInverse * vertexWorld
+                        let targetDist = initialTargetDistance
+                        
                         if mode == .entireBody {
-                            // Body: roughly 3m deep, 3m wide, from -2m to +1m high relative to start
-                            return vertexWorld.z >= -3.0 && vertexWorld.z <= 0.5 &&
-                                   abs(vertexWorld.x) <= 1.5 &&
-                                   vertexWorld.y >= -2.0 && vertexWorld.y <= 1.0
+                            // Upper Body: Center of the body is at local Z = -targetDist
+                            // Width (X): +/- 0.5m (1.0m total width)
+                            // Depth (Z): +/- 0.6m around -targetDist (1.2m total depth)
+                            // Height (Y): -0.8m to +0.4m relative to camera start height (torso to head)
+                            return abs(vertexLocal.x) <= 0.5 &&
+                                   abs(vertexLocal.z + targetDist) <= 0.6 &&
+                                   vertexLocal.y >= -0.8 && vertexLocal.y <= 0.4
                         } else {
-                            // Head and Neck: tight box in front of the starting camera position
-                            // Camera started at (0,0,0) looking down -Z. Head is roughly at Z = -0.5
-                            return vertexWorld.z >= -1.0 && vertexWorld.z <= -0.1 &&
-                                   abs(vertexWorld.x) <= 0.5 &&
-                                   vertexWorld.y >= -0.5 && vertexWorld.y <= 0.5
+                            // Head and Neck: Center of the head/neck is at local Z = -targetDist
+                            // Width (X): +/- 0.25m (50cm total width)
+                            // Depth (Z): +/- 0.25m around -targetDist (50cm total depth)
+                            // Height (Y): -0.18m to +0.3m relative to camera start height (isolates head/neck above the neck line)
+                            return abs(vertexLocal.x) <= 0.25 &&
+                                   abs(vertexLocal.z + targetDist) <= 0.25 &&
+                                   vertexLocal.y >= -0.18 && vertexLocal.y <= 0.3
                         }
                     }
                     
@@ -219,11 +232,20 @@ class ModelIOExporter {
                                 let vPtr = verticesPointer.advanced(by: idx * vStride).assumingMemoryBound(to: simd_float3.self)
                                 let vertexWorld = transform * simd_float4(vPtr.pointee, 1.0)
                                 
+                                // Normal extraction for visibility check
+                                let nPtr = normalsPointer.advanced(by: idx * nStride).assumingMemoryBound(to: simd_float3.self)
+                                let normalLocal = nPtr.pointee
+                                let normalWorld = simd_normalize(simd_make_float3(transform * simd_float4(normalLocal, 0.0)))
+                                
+                                let cameraPos = simd_make_float3(cameraTransform.columns.3)
+                                let vertexToCamera = simd_normalize(cameraPos - simd_make_float3(vertexWorld))
+                                let isFacingCamera = simd_dot(normalWorld, vertexToCamera) > 0.2
+                                
                                 // Color extraction
                                 let projectedPoint = frame.camera.projectPoint(simd_make_float3(vertexWorld), orientation: .portrait, viewportSize: imageSize)
                                 var color = simd_make_float3(0.5, 0.5, 0.5) // Default grey
                                 
-                                if projectedPoint.x >= 0 && projectedPoint.x < imageSize.width && projectedPoint.y >= 0 && projectedPoint.y < imageSize.height {
+                                if isFacingCamera && projectedPoint.x >= 0 && projectedPoint.x < imageSize.width && projectedPoint.y >= 0 && projectedPoint.y < imageSize.height {
                                     let x = Int(projectedPoint.x)
                                     let y = Int(projectedPoint.y)
                                     if let lumaAddr = lumaBaseAddress, let chromaAddr = chromaBaseAddress {

@@ -1,0 +1,5 @@
+# Ignore scan result folder
+result/
+
+# Ignore solve scanning issues plan
+agent/solve_scanning_issues_plan.md

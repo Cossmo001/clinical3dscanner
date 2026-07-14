@@ -53,8 +53,8 @@ class ARSessionManager: NSObject, ObservableObject {
     @Published var coverageMessage: String = ""
     
     private var orbitSectors = Array(repeating: false, count: 12)
-    private var initialTargetDistance: Float = 0.8
-    private var startTransformInverse: simd_float4x4?
+    var initialTargetDistance: Float = 0.8
+    var startTransformInverse: simd_float4x4?
     private var minYLocal: Float = 0.0
     private var maxYLocal: Float = 0.0
     
@@ -138,8 +138,8 @@ class ARSessionManager: NSObject, ObservableObject {
         // Ensure configuration is active
         configureARSession(reset: false)
         
-        // Setup photogrammetry folder for head and neck mode
-        if scanningMode == .headAndNeck {
+        // Setup photogrammetry folder for head and neck or entire body mode
+        if scanningMode == .headAndNeck || scanningMode == .entireBody {
             let tempDir = FileManager.default.temporaryDirectory.appendingPathComponent("photogrammetry_\(UUID().uuidString)")
             try? FileManager.default.createDirectory(at: tempDir, withIntermediateDirectories: true)
             self.photogrammetryFolder = tempDir
@@ -169,27 +169,38 @@ class ARSessionManager: NSObject, ObservableObject {
             startTransformInverse = frame.camera.transform.inverse
             
             // Determine initial distance to target
-            if scanningMode == .facialStructure {
-                if let faceAnchor = frame.anchors.compactMap({ $0 as? ARFaceAnchor }).first {
-                    let cameraTransform = frame.camera.transform
-                    let faceTransform = faceAnchor.transform
-                    initialTargetDistance = simd_distance(simd_make_float3(cameraTransform.columns.3), simd_make_float3(faceTransform.columns.3))
-                } else {
-                    initialTargetDistance = 0.5
-                }
-            } else {
+            if scanningMode == .entireBody {
                 if let depthMap = frame.sceneDepth ?? frame.smoothedSceneDepth {
-                    initialTargetDistance = getCenterDepth(from: depthMap.depthMap)
+                    let d = getCenterDepth(from: depthMap.depthMap)
+                    initialTargetDistance = (d >= 0.6 && d <= 2.5) ? d : 1.5
+                } else {
+                    initialTargetDistance = 1.5
+                }
+            } else if scanningMode == .headAndNeck {
+                if let depthMap = frame.sceneDepth ?? frame.smoothedSceneDepth {
+                    let d = getCenterDepth(from: depthMap.depthMap)
+                    initialTargetDistance = (d >= 0.4 && d <= 1.5) ? d : 0.8
                 } else {
                     initialTargetDistance = 0.8
                 }
-            }
-            if initialTargetDistance <= 0.2 {
-                initialTargetDistance = 0.8 // fallback
+            } else if scanningMode == .facialStructure {
+                if let faceAnchor = frame.anchors.compactMap({ $0 as? ARFaceAnchor }).first {
+                    let cameraTransform = frame.camera.transform
+                    let faceTransform = faceAnchor.transform
+                    let d = simd_distance(simd_make_float3(cameraTransform.columns.3), simd_make_float3(faceTransform.columns.3))
+                    initialTargetDistance = (d >= 0.3 && d <= 0.8) ? d : 0.5
+                } else {
+                    initialTargetDistance = 0.5
+                }
             }
         } else {
             startTransformInverse = nil
-            initialTargetDistance = 0.8
+            // Dynamic defaults if frame is unavailable
+            switch scanningMode {
+            case .entireBody: initialTargetDistance = 1.5
+            case .headAndNeck: initialTargetDistance = 0.8
+            case .facialStructure: initialTargetDistance = 0.5
+            }
         }
     }
     
@@ -239,6 +250,36 @@ class ARSessionManager: NSObject, ObservableObject {
         
         return false
     }
+    
+    /// Dynamically computes the scanning completion progress based on orbit coverage, height coverage, and keyframe counts.
+    func updateScanProgress() {
+        let currentOrbit = orbitCoverage
+        let currentHeight = heightCoverage
+        let currentKeyframes = Double(capturedKeyframes)
+        
+        var progress: Double = 0.0
+        switch scanningMode {
+        case .entireBody:
+            let orbitProgress = min(1.0, currentOrbit / 0.9)
+            let keyframeProgress = min(1.0, currentKeyframes / 150.0)
+            progress = (orbitProgress * 0.7) + (keyframeProgress * 0.3)
+            
+        case .headAndNeck:
+            let orbitProgress = min(1.0, currentOrbit / 0.95)
+            let keyframeProgress = min(1.0, currentKeyframes / 100.0)
+            progress = (orbitProgress * 0.7) + (keyframeProgress * 0.3)
+            
+        case .facialStructure:
+            let orbitProgress = min(1.0, currentOrbit / 0.9)
+            let keyframeProgress = min(1.0, currentKeyframes / 60.0)
+            progress = (orbitProgress * 0.6) + (keyframeProgress * 0.4)
+        }
+        
+        let finalProgress = min(1.0, max(0.0, progress))
+        if abs(self.scanProgress - finalProgress) > 0.005 || finalProgress == 1.0 || finalProgress == 0.0 {
+            self.scanProgress = finalProgress
+        }
+    }
 }
 
 // MARK: - ARSessionDelegate
@@ -286,16 +327,12 @@ extension ARSessionManager: ARSessionDelegate {
             
             // Increment progress
             capturedKeyframes += 1
-            let targetKeyframes: Double
-            switch scanningMode {
-            case .entireBody: targetKeyframes = 150.0
-            case .headAndNeck: targetKeyframes = 100.0
-            case .facialStructure: targetKeyframes = 60.0
+            DispatchQueue.main.async {
+                self.updateScanProgress()
             }
-            scanProgress = min(1.0, Double(capturedKeyframes) / targetKeyframes)
             
-            // Save frame for photogrammetry if in head and neck mode
-            if scanningMode == .headAndNeck, let folder = photogrammetryFolder {
+            // Save frame for photogrammetry if in head and neck or entire body mode
+            if (scanningMode == .headAndNeck || scanningMode == .entireBody), let folder = photogrammetryFolder {
                 var shouldProcess = false
                 if self.activeSavingTasks < self.maxActiveSavingTasks {
                     self.activeSavingTasks += 1
@@ -342,26 +379,47 @@ extension ARSessionManager: ARSessionDelegate {
         let width = CVPixelBufferGetWidth(pixelBuffer)
         let height = CVPixelBufferGetHeight(pixelBuffer)
         
-        let centerX = width / 2
-        let centerY = height / 2
+        let bytesPerRow = CVPixelBufferGetBytesPerRow(pixelBuffer)
+        guard let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) else { return -1.0 }
         
-        if CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_DepthFloat32 {
-            if let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) {
-                let rowData = baseAddress.advanced(by: centerY * CVPixelBufferGetBytesPerRow(pixelBuffer))
+        let isFloat32 = CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_DepthFloat32
+        
+        // Scan a grid in the central 40% area of the screen to find the closest valid depth
+        let startX = Int(Double(width) * 0.3)
+        let endX = Int(Double(width) * 0.7)
+        let startY = Int(Double(height) * 0.3)
+        let endY = Int(Double(height) * 0.7)
+        
+        var minDepth: Float = Float.infinity
+        
+        // Sample every 4 pixels horizontally and vertically to keep it fast
+        let step = 4
+        
+        for y in stride(from: startY, to: endY, by: step) {
+            let rowData = baseAddress.advanced(by: y * bytesPerRow)
+            if isFloat32 {
                 let pointer = rowData.assumingMemoryBound(to: Float32.self)
-                return pointer[centerX]
-            }
-        } else if CVPixelBufferGetPixelFormatType(pixelBuffer) == kCVPixelFormatType_DepthFloat16 {
-            if let baseAddress = CVPixelBufferGetBaseAddress(pixelBuffer) {
-                // Read Float16 and convert to Float32
-                // Swift doesn't have a built-in Float16 primitive reading natively without Accelerate,
-                // but iOS 14+ has `Float16`. 
-                let rowData = baseAddress.advanced(by: centerY * CVPixelBufferGetBytesPerRow(pixelBuffer))
+                for x in stride(from: startX, to: endX, by: step) {
+                    let depth = pointer[x]
+                    if depth > 0.3 && depth < minDepth { // Ignore values <= 0.3 (too close/noise)
+                        minDepth = depth
+                    }
+                }
+            } else {
                 let pointer = rowData.assumingMemoryBound(to: Float16.self)
-                let float16Depth = pointer[centerX]
-                return Float(float16Depth)
+                for x in stride(from: startX, to: endX, by: step) {
+                    let depth = Float(pointer[x])
+                    if depth > 0.3 && depth < minDepth {
+                        minDepth = depth
+                    }
+                }
             }
         }
+        
+        if minDepth < Float.infinity {
+            return minDepth
+        }
+        
         return -1.0
     }
     
@@ -572,12 +630,7 @@ extension ARSessionManager: ARSessionDelegate {
         let coveredSectorsCount = orbitSectors.filter { $0 }.count
         let currentOrbitCoverage = Double(coveredSectorsCount) / 12.0
         
-        // 2. Calculate Vertical coverage
-        minYLocal = min(minYLocal, yLocal)
-        maxYLocal = max(maxYLocal, yLocal)
-        let currentHeightRange = maxYLocal - minYLocal
-        
-        // 3. Compile guidance message
+        // 2. Compile guidance message
         var message = ""
         switch scanningMode {
         case .facialStructure:
@@ -594,14 +647,8 @@ extension ARSessionManager: ARSessionDelegate {
             }
         case .entireBody:
             let orbitReady = currentOrbitCoverage >= 0.9
-            let heightReady = currentHeightRange >= 1.2
-            
-            if !orbitReady && !heightReady {
-                message = "Orbit: \(Int(currentOrbitCoverage * 100))%, Height: \(String(format: "%.1fm", currentHeightRange)). Scan up/down and walk 360° around."
-            } else if orbitReady && !heightReady {
-                message = "Orbit optimal. Move scanner vertically (head to toe) to capture full height."
-            } else if !orbitReady && heightReady {
-                message = "Height optimal. Circle around the subject to capture all sides."
+            if !orbitReady {
+                message = "Orbit: \(Int(currentOrbitCoverage * 100))%. Walk 360° around the subject."
             } else {
                 message = "Full body coverage optimal! Hold still to finish."
             }
@@ -609,13 +656,12 @@ extension ARSessionManager: ARSessionDelegate {
         
         // Optimization: only dispatch when metrics change significantly
         let orbitChanged = abs(self.orbitCoverage - currentOrbitCoverage) > 0.01
-        let heightChanged = abs(self.heightCoverage - currentHeightRange) > 0.05
         
-        if orbitChanged || heightChanged || self.coverageMessage != message {
+        if orbitChanged || self.coverageMessage != message {
             DispatchQueue.main.async {
                 self.orbitCoverage = currentOrbitCoverage
-                self.heightCoverage = currentHeightRange
                 self.coverageMessage = message
+                self.updateScanProgress()
             }
         }
     }

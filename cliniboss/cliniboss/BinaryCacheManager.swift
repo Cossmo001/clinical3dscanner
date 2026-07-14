@@ -6,7 +6,7 @@ import Combine
 class BinaryCacheManager {
     private var fileHandle: FileHandle?
     private var cacheFileURL: URL?
-    private var cancellables = Set<AnyCancellable>()
+    private var cancellables = Set<AnyCancellable>() 
     private let cacheQueue = DispatchQueue(label: "com.cliniboss.cacheQueue", qos: .userInitiated)
     
     struct FrameHeader {
@@ -27,7 +27,7 @@ class BinaryCacheManager {
     
     func startNewScan() {
         cacheQueue.async {
-            let tempDirectory = FileManager.default.temporaryDirectory
+            let tempDirectory  = FileManager.default.temporaryDirectory
             self.cacheFileURL = tempDirectory.appendingPathComponent(UUID().uuidString + ".scanbin")
             
             if let url = self.cacheFileURL {

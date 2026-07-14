@@ -96,21 +96,7 @@ struct ContentView: View {
                         .background(Color.black.opacity(0.6))
                         .cornerRadius(15)
                         
-                        // Height Range Badge (only for Entire Body)
-                        if sessionManager.scanningMode == .entireBody {
-                            HStack {
-                                Image(systemName: "arrow.up.and.down")
-                                    .foregroundColor(.yellow)
-                                Text("Height: \(String(format: "%.1fm", sessionManager.heightCoverage))")
-                                    .font(.caption)
-                                    .fontWeight(.bold)
-                                    .foregroundColor(.white)
-                            }
-                            .padding(.vertical, 6)
-                            .padding(.horizontal, 12)
-                            .background(Color.black.opacity(0.6))
-                            .cornerRadius(15)
-                        }
+
                     }
                     .padding(.top, 8)
                     
@@ -290,7 +276,7 @@ struct ContentView: View {
         let transform = frame.camera.transform
         let mode = sessionManager.scanningMode
         
-        if mode == .headAndNeck {
+        if mode == .headAndNeck || mode == .entireBody {
             guard let folder = sessionManager.photogrammetryFolder else {
                 sessionManager.sessionError = "No images captured for photogrammetry."
                 return
@@ -301,6 +287,7 @@ struct ContentView: View {
                     switch result {
                     case .success(let url):
                         self.exportedURL = url
+                        self.autoSaveFile(from: url)
                         self.showPreview = true
                     case .failure(let error):
                         self.sessionManager.sessionError = "Photogrammetry failed: \(error.localizedDescription)"
@@ -322,6 +309,7 @@ struct ContentView: View {
                     switch result {
                     case .success(let url):
                         self.exportedURL = url
+                        self.autoSaveFile(from: url)
                         self.showPreview = true
                     case .failure(let error):
                         self.sessionManager.sessionError = "Export failed: \(error.localizedDescription)"
@@ -338,18 +326,51 @@ struct ContentView: View {
                 return
             }
             
-            exporter.exportMeshes(anchors, frame: frame, mode: mode, format: .usdz) { result in
+            let startTransformInverse = sessionManager.startTransformInverse ?? simd_float4x4(1)
+            let initialTargetDistance = sessionManager.initialTargetDistance
+            exporter.exportMeshes(anchors, frame: frame, mode: mode, startTransformInverse: startTransformInverse, initialTargetDistance: initialTargetDistance, format: .usdz) { result in
                 DispatchQueue.main.async {
                     self.isExporting = false
                     switch result {
                     case .success(let url):
                         self.exportedURL = url
+                        self.autoSaveFile(from: url)
                         self.showPreview = true
                     case .failure(let error):
                         self.sessionManager.sessionError = "Export failed: \(error.localizedDescription)"
                     }
                 }
             }
+        }
+    }
+    
+    /// Automatically copies the final exported scan file to the application's persistent Documents directory.
+    private func autoSaveFile(from tempURL: URL) {
+        let fileManager = FileManager.default
+        let documentsURL = fileManager.urls(for: .documentDirectory, in: .userDomainMask).first!
+        
+        let formatter = DateFormatter()
+        formatter.dateFormat = "yyyyMMdd_HHmmss"
+        let dateString = formatter.string(from: Date())
+        
+        let prefix: String
+        switch sessionManager.scanningMode {
+        case .entireBody: prefix = "upperbody"
+        case .headAndNeck: prefix = "headscan"
+        case .facialStructure: prefix = "facescan"
+        }
+        
+        let newFileName = "cliniboss_\(prefix)_\(dateString).\(tempURL.pathExtension)"
+        let destinationURL = documentsURL.appendingPathComponent(newFileName)
+        
+        do {
+            if fileManager.fileExists(atPath: destinationURL.path) {
+                try fileManager.removeItem(at: destinationURL)
+            }
+            try fileManager.copyItem(at: tempURL, to: destinationURL)
+            print("Auto-saved scan to Documents folder: \(destinationURL.path)")
+        } catch {
+            print("Auto-save failed: \(error.localizedDescription)")
         }
     }
     
